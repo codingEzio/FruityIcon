@@ -16,7 +16,8 @@ format.
 
 Run `python3 scripts/measure-icons.py --png IMAGE.png` for JSON geometry from a
 single non-interlaced 8-bit RGBA PNG. It includes the alpha-32 bounds and CSS
-background offsets.
+background offsets. Use `--alpha 64` to change the threshold, `--offset 3 -2` to
+adjust the background origin, or `--format css` to print a reusable CSS rule.
 
 The local demo serves only its required public files from a startup snapshot.
 

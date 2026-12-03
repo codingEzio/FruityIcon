@@ -121,11 +121,11 @@ def read_rgba_png(path):
     return width, height, pixels
 
 
-def alpha_bounds(width, pixels, x, y, region_width, region_height):
+def alpha_bounds(width, pixels, x, y, region_width, region_height, threshold=THRESHOLD):
     left, top, right, bottom = x + region_width, y + region_height, x, y
     for py in range(y, y + region_height):
         for px in range(x, x + region_width):
-            if pixels[(py * width + px) * 4 + 3] >= THRESHOLD:
+            if pixels[(py * width + px) * 4 + 3] >= threshold:
                 left, top = min(left, px), min(top, py)
                 right, bottom = max(right, px + 1), max(bottom, py + 1)
     return [left, top, right, bottom] if right > left and bottom > top else None
@@ -222,23 +222,38 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="Check saved geometry without writing any files")
-    mode.add_argument("--png", type=Path, help="Print JSON geometry for one RGBA PNG without writing any files")
+    mode.add_argument("--png", type=Path, help="Measure one RGBA PNG without writing any files")
+    parser.add_argument("--alpha", type=int, help=f"PNG alpha threshold (1–255, default {THRESHOLD})")
+    parser.add_argument("--offset", type=int, nargs=2, metavar=("X", "Y"), help="Adjust the PNG background origin")
+    parser.add_argument("--format", choices=("json", "css"), help="PNG report format (default json)")
     args = parser.parse_args()
+    if args.png is None and any(value is not None for value in (args.alpha, args.offset, args.format)):
+        parser.error("--alpha, --offset and --format require --png")
     if args.png is not None:
+        threshold = THRESHOLD if args.alpha is None else args.alpha
+        if not 1 <= threshold <= 255:
+            parser.error("--alpha must be from 1 to 255")
         try:
             width, height, pixels = read_rgba_png(args.png)
-            box = alpha_bounds(width, pixels, 0, 0, width, height)
+            box = alpha_bounds(width, pixels, 0, 0, width, height, threshold)
             if box is None:
-                raise ValueError(f"No pixels meet alpha threshold {THRESHOLD}")
+                raise ValueError(f"No pixels meet alpha threshold {threshold}")
         except (OSError, ValueError) as error:
             parser.exit(1, f"{error}\n")
         left, top, right, bottom = box
-        print(json.dumps({
-            "alphaThreshold": THRESHOLD,
-            "image": {"width": width, "height": height},
-            "bounds": {"x": left, "y": top, "width": right - left, "height": bottom - top},
-            "backgroundPosition": [-left, -top],
-        }))
+        offset_x, offset_y = args.offset or (0, 0)
+        x, y = -(left + offset_x), -(top + offset_y)
+        clip_width, clip_height = right - left, bottom - top
+        if args.format == "css":
+            print(f".sprite {{\n  width: {clip_width}px; height: {clip_height}px;\n"
+                  f"  background-position: {x}px {y}px;\n}}")
+        else:
+            print(json.dumps({
+                "alphaThreshold": threshold,
+                "image": {"width": width, "height": height},
+                "bounds": {"x": left, "y": top, "width": clip_width, "height": clip_height},
+                "backgroundPosition": [x, y],
+            }))
         return
     css, manifest = measure()
     css_path = ROOT / "demo/icons.css"

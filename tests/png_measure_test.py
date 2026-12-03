@@ -67,6 +67,22 @@ class PngDecoderTest(unittest.TestCase):
             path.write_bytes(data)
             return MEASURE.read_rgba_png(path)
 
+    def test_single_png_css_threshold_and_origin(self):
+        pixels = bytes([0, 0, 0, 31, 0, 0, 0, 32, 0, 0, 0, 64,
+                        0, 0, 0, 0, 0, 0, 0, 128, 0, 0, 0, 0])
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "fixture.png"
+            path.write_bytes(png(filtered(pixels, 3, 2, 0)))
+            cmd = [sys.executable, "-B", str(ROOT / "scripts/measure-icons.py"), "--png", str(path)]
+            default = subprocess.run(cmd, check=True, capture_output=True, text=True)
+            self.assertEqual(json.loads(default.stdout)["bounds"], {"x": 1, "y": 0, "width": 2, "height": 2})
+            adjusted = subprocess.run(cmd + ["--alpha", "65", "--offset", "3", "-2", "--format", "css"],
+                                      check=True, capture_output=True, text=True)
+            self.assertEqual(adjusted.stdout, ".sprite {\n  width: 1px; height: 1px;\n  background-position: -4px 1px;\n}\n")
+            empty = subprocess.run(cmd + ["--alpha", "255"], capture_output=True, text=True)
+            self.assertEqual(empty.returncode, 1)
+            self.assertIn("No pixels meet alpha threshold 255", empty.stderr)
+
     def test_all_filters_preserve_rgba(self):
         pixels = bytes([255, 0, 3, 31, 11, 240, 9, 32, 0, 1, 255, 255,
                         250, 5, 4, 0, 10, 249, 7, 128, 250, 249, 0, 254])

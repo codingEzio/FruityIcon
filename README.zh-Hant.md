@@ -10,7 +10,8 @@
 可重建範例。替換圖片須自備權利並符合 RGBA PNG 網格格式。
 
 用 `python3 scripts/measure-icons.py --png IMAGE.png` 測量單個非交錯 8 位元 RGBA
-PNG。JSON 輸出包含 Alpha ≥ 32 的邊界及 CSS 背景偏移。
+PNG。JSON 輸出包含 Alpha ≥ 32 的邊界及 CSS 背景偏移。 用 `--alpha 64`
+調整閾值、`--offset 3 -2` 調整背景原點，或用 `--format css` 輸出 CSS 規則。
 
 本機 demo 只提供啟動時快照中的必要公開檔案。
 
