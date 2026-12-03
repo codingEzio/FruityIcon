@@ -121,6 +121,16 @@ def read_rgba_png(path):
     return width, height, pixels
 
 
+def alpha_bounds(width, pixels, x, y, region_width, region_height):
+    left, top, right, bottom = x + region_width, y + region_height, x, y
+    for py in range(y, y + region_height):
+        for px in range(x, x + region_width):
+            if pixels[(py * width + px) * 4 + 3] >= THRESHOLD:
+                left, top = min(left, px), min(top, py)
+                right, bottom = max(right, px + 1), max(bottom, py + 1)
+    return [left, top, right, bottom] if right > left and bottom > top else None
+
+
 def bounds(batch, filename):
     width, height, pixels = read_rgba_png(ROOT / batch / filename)
     if (width, height) != (1536, 1024):
@@ -128,15 +138,10 @@ def bounds(batch, filename):
     result = []
     for i in range(6):
         x, y = (i % 3) * 512, (i // 3) * 512
-        left, top, right, bottom = x + 512, y + 512, x, y
-        for py in range(y, y + 512):
-            for px in range(x, x + 512):
-                if pixels[(py * width + px) * 4 + 3] >= THRESHOLD:
-                    left, top = min(left, px), min(top, py)
-                    right, bottom = max(right, px + 1), max(bottom, py + 1)
-        if right <= left or bottom <= top:
+        box = alpha_bounds(width, pixels, x, y, 512, 512)
+        if box is None:
             raise ValueError(f"Empty sprite cell {i} in {filename}")
-        result.append([left, top, right, bottom])
+        result.append(box)
     return result
 
 def source_groups():
@@ -215,8 +220,26 @@ def measure():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="Check saved geometry without writing any files")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="Check saved geometry without writing any files")
+    mode.add_argument("--png", type=Path, help="Print JSON geometry for one RGBA PNG without writing any files")
     args = parser.parse_args()
+    if args.png is not None:
+        try:
+            width, height, pixels = read_rgba_png(args.png)
+            box = alpha_bounds(width, pixels, 0, 0, width, height)
+            if box is None:
+                raise ValueError(f"No pixels meet alpha threshold {THRESHOLD}")
+        except (OSError, ValueError) as error:
+            parser.exit(1, f"{error}\n")
+        left, top, right, bottom = box
+        print(json.dumps({
+            "alphaThreshold": THRESHOLD,
+            "image": {"width": width, "height": height},
+            "bounds": {"x": left, "y": top, "width": right - left, "height": bottom - top},
+            "backgroundPosition": [-left, -top],
+        }))
+        return
     css, manifest = measure()
     css_path = ROOT / "demo/icons.css"
     manifest_path = ROOT / "demo/calibration.json"

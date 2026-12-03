@@ -9,6 +9,9 @@
 3.10+；`python3 scripts/generate-examples.py`
 可重建範例。替換圖片須自備權利並符合 RGBA PNG 網格格式。
 
+用 `python3 scripts/measure-icons.py --png IMAGE.png` 測量單個非交錯 8 位元 RGBA
+PNG。JSON 輸出包含 Alpha ≥ 32 的邊界及 CSS 背景偏移。
+
 本機 demo 只提供啟動時快照中的必要公開檔案。
 
 程式與基本範例採 MIT，文件圖示另採 CC BY 4.0。見

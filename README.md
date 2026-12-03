@@ -14,6 +14,10 @@ Ctrl-C. Deno 2.8+ and Python 3.10+ are required.
 replacing images, supply your own rights and the documented RGBA PNG grid
 format.
 
+Run `python3 scripts/measure-icons.py --png IMAGE.png` for JSON geometry from a
+single non-interlaced 8-bit RGBA PNG. It includes the alpha-32 bounds and CSS
+background offsets.
+
 The local demo serves only its required public files from a startup snapshot.
 
 The code and basic examples use MIT; the documentation icon has its own CC BY
